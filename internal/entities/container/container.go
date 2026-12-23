@@ -28,10 +28,11 @@ type ApiInfo struct {
 	// Created int64
 	// SizeRw     int64 `json:",omitempty"`
 	// SizeRootFs int64 `json:",omitempty"`
-	// HostConfig struct {
-	// 	NetworkMode string            `json:",omitempty"`
-	// 	Annotations map[string]string `json:",omitempty"`
-	// }
+	HostConfig struct {
+		// "container:<id>" when the container joined another container's network
+		NetworkMode string
+		// Annotations map[string]string `json:",omitempty"`
+	}
 	// NetworkSettings *SummaryNetworkSettings
 	// Mounts          []MountPoint
 

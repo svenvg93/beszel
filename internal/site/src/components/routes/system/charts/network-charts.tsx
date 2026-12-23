@@ -184,7 +184,12 @@ export function ContainerNetworkChart({
 					}
 					return formatIo(total)
 				}
-				return formatIo(getIoBytes(item?.payload?.[key]))
+				const bytes = getIoBytes(item?.payload?.[key])
+				// No traffic, or none of its own (shares another container's network)
+				if (io === "net" && !bytes[0] && !bytes[1]) {
+					return "-"
+				}
+				return formatIo(bytes)
 			} catch {
 				return null
 			}

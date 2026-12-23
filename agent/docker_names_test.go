@@ -360,3 +360,22 @@ func TestGetDockerStatsReportsStackForStoppedContainers(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeContainerListNetworkMode(t *testing.T) {
+	shared := `[{"Id":"1","Names":["/a"],"HostConfig":{"NetworkMode":"container:2"}}]`
+	missing := `[{"Id":"3","Names":["/c"],"HostConfig":{}}]`
+
+	for _, template := range []string{"", "k"} {
+		t.Run(fmt.Sprintf("template %q", template), func(t *testing.T) {
+			dm := &dockerManager{}
+			if template != "" {
+				tmpl, err := parseContainerNameTemplate(template)
+				require.NoError(t, err)
+				dm.nameTemplate = tmpl
+			}
+			assert.Equal(t, "container:2", decodeList(t, dm, shared)[0].HostConfig.NetworkMode)
+			// the network mode does not carry over
+			assert.Empty(t, decodeList(t, dm, missing)[0].HostConfig.NetworkMode)
+		})
+	}
+}

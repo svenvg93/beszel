@@ -210,6 +210,10 @@ export const containerChartCols: ColumnDef<ContainerRecord>[] = [
 		minSize: 112,
 		cell: ({ getValue }) => {
 			const val = getValue() as number
+			// No traffic, or none of its own: containers that share another container's network report 0
+			if (!val) {
+				return <span className="ms-1 text-muted-foreground">-</span>
+			}
 			const formatted = formatBytes(val, true, undefined, false)
 			return (
 				<div className="ms-1 tabular-nums">{`${decimalString(formatted.value, formatted.value >= 10 ? 1 : 2)} ${formatted.unit}`}</div>

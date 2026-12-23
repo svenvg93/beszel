@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -2244,4 +2245,75 @@ func TestGetDockerStatsStoppedContainersOptIn(t *testing.T) {
 		assert.Equal(t, map[string]string{"web": "Up 3 days", "job": "Exited (1) 2 hours ago"}, statusByName(stats))
 		assert.Equal(t, []string{"/containers/aaaaaaaaaaaa/stats"}, statsPaths)
 	})
+}
+
+func TestGetDockerStatsSharedNetwork(t *testing.T) {
+	const (
+		owner  = `{"Id":"aaaaaaaaaaaa1111","Names":["/vpn"],"State":"running","Status":"Up 3 days","HostConfig":{"NetworkMode":"bridge"}}`
+		joined = `{"Id":"bbbbbbbbbbbb2222","Names":["/torrent"],"State":"running","Status":"Up 3 days","HostConfig":{"NetworkMode":"container:aaaaaaaaaaaa1111"}}`
+		other  = `{"Id":"cccccccccccc3333","Names":["/web"],"State":"running","Status":"Up 3 days","HostConfig":{"NetworkMode":"bridge"}}`
+	)
+
+	tests := []struct {
+		name    string
+		list    []string
+		exclude []string
+		traffic map[string]bool // container name -> whether bandwidth is reported
+	}{
+		{
+			name:    "traffic is only counted on the owner",
+			list:    []string{owner, joined, other},
+			traffic: map[string]bool{"vpn": true, "torrent": false, "web": true},
+		},
+		{
+			name:    "list order does not matter",
+			list:    []string{joined, other, owner},
+			traffic: map[string]bool{"vpn": true, "torrent": false, "web": true},
+		},
+		{
+			name:    "values are kept when the owner is excluded",
+			list:    []string{owner, joined, other},
+			exclude: []string{"vpn"},
+			traffic: map[string]bool{"torrent": true, "web": true},
+		},
+		{
+			name:    "values are kept when the owner is missing",
+			list:    []string{joined, other},
+			traffic: map[string]bool{"torrent": true, "web": true},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var polls atomic.Uint64
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/containers/json" {
+					polls.Add(1)
+					fmt.Fprintf(w, "[%s]", strings.Join(tt.list, ","))
+					return
+				}
+				total := polls.Load() * 1_000_000
+				fmt.Fprintf(w, `{"memory_stats":{"usage":1048576},"networks":{"eth0":{"rx_bytes":%d,"tx_bytes":%d}}}`, total, total)
+			}))
+			defer server.Close()
+
+			dm := newDockerManagerForVersionTest(server)
+			dm.dockerVersionChecked = true
+			dm.imageUpdatesDisabled = true
+			dm.excludeContainers = tt.exclude
+
+			_, err := dm.getDockerStats(defaultCacheTimeMs)
+			require.NoError(t, err)
+			time.Sleep(5 * time.Millisecond) // rates need time between polls
+			stats, err := dm.getDockerStats(defaultCacheTimeMs)
+			require.NoError(t, err)
+
+			traffic := make(map[string]bool, len(stats))
+			for _, s := range stats {
+				assert.Equal(t, s.Bandwidth[0] > 0, s.Bandwidth[1] > 0, s.Name)
+				traffic[s.Name] = s.Bandwidth[0] > 0
+			}
+			assert.Equal(t, tt.traffic, traffic)
+		})
+	}
 }

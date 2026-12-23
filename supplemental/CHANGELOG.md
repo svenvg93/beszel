@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Count traffic only once for containers that share another container's network (#1410)
+
 - Fix the Windows agent not falling back to the default sensors when LibreHardwareMonitor finds none (#3090)
 
 - Fix missing Windows temperatures after a temp cleaner deletes part of the LibreHardwareMonitor helper (#3089)

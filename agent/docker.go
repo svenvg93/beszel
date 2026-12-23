@@ -270,11 +270,31 @@ func (dm *dockerManager) getDockerStats(cacheTimeMs uint16) ([]*container.Stats,
 			stats = append(stats, v)
 		}
 	}
+	dm.clearSharedNetworkStats()
 
 	// prepare network trackers for next interval for this cache time
 	dm.cycleNetworkDeltasForCacheTime(cacheTimeMs)
 
 	return stats, nil
+}
+
+// clearSharedNetworkStats zeroes the bandwidth of containers that joined the network of another
+// reported container. Docker returns the same counters for every container in a shared network, so
+// the traffic is only counted on the owner. If the owner isn't reported (excluded or missing), the
+// values are kept so the traffic isn't lost.
+func (dm *dockerManager) clearSharedNetworkStats() {
+	for _, ctr := range dm.apiContainerList {
+		ownerId, ok := strings.CutPrefix(ctr.HostConfig.NetworkMode, "container:")
+		if !ok || len(ownerId) < 12 {
+			continue
+		}
+		if _, ownerReported := dm.containerStatsMap[ownerId[:12]]; !ownerReported {
+			continue
+		}
+		if stats, ok := dm.containerStatsMap[ctr.IdShort]; ok {
+			stats.Bandwidth = [2]uint64{0, 0}
+		}
+	}
 }
 
 // initializeCpuTracking initializes CPU tracking maps for a specific cache time interval
@@ -888,19 +908,21 @@ func (dm *dockerManager) decodeContainerList(resp *http.Response) error {
 		return err
 	}
 	if dm.nameTemplate == nil {
-		// Reused entries keep fields missing from the response, so drop last poll's stack labels
+		// Reused entries keep fields missing from the response, so drop last poll's values
 		for _, ctr := range dm.apiContainerList[:cap(dm.apiContainerList)] {
 			if ctr != nil {
 				ctr.StackLabels = container.StackLabels{}
+				ctr.HostConfig.NetworkMode = ""
 			}
 		}
 		dm.apiContainerList = dm.apiContainerList[:0]
 		return json.Unmarshal(dm.buf.Bytes(), &dm.apiContainerList)
 	}
-	// Drop last poll's label maps first, so labels can't carry over into this response
+	// Drop last poll's values first, so they can't carry over into this response
 	for _, ctr := range dm.labeledList[:cap(dm.labeledList)] {
 		if ctr != nil {
 			ctr.Labels = nil
+			ctr.HostConfig.NetworkMode = ""
 		}
 	}
 	dm.labeledList = dm.labeledList[:0]
