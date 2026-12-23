@@ -21,6 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ConnectionType, connectionTypeLabels, Os, SystemStatus } from "@/lib/enums"
 import { cn, formatBytes, getHostDisplayValue, secondsToUptimeString, toFixedFloat } from "@/lib/utils"
 import type { ChartData, ChartSync, SystemDetailsRecord, SystemRecord } from "@/types"
+import type { ChartId } from "./chart-visibility"
 import { ViewMenu } from "./view-menu"
 
 export default function InfoBar({
@@ -33,6 +34,7 @@ export default function InfoBar({
 	chartSync,
 	setChartSync,
 	details,
+	availableCharts,
 }: {
 	system: SystemRecord
 	chartData: ChartData
@@ -43,6 +45,7 @@ export default function InfoBar({
 	chartSync: ChartSync
 	setChartSync: (mode: ChartSync) => void
 	details: SystemDetailsRecord | null
+	availableCharts: ChartId[]
 }) {
 	const { t } = useLingui()
 
@@ -216,6 +219,7 @@ export default function InfoBar({
 						setDisplayMode={setDisplayMode}
 						chartSync={chartSync}
 						setChartSync={setChartSync}
+						availableCharts={availableCharts}
 					/>
 					<ActionsButton system={system} variant="outline" showAlerts />
 				</div>

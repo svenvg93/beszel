@@ -6,6 +6,7 @@ import { Unit } from "@/lib/enums"
 import { decimalString, formatBytes, toFixedFloat } from "@/lib/utils"
 import type { ChartData, GPUData, SystemStatsRecord } from "@/types"
 import { ChartCard } from "../chart-card"
+import { useChartVisible } from "../chart-visibility"
 
 /** GPU power draw chart for the main grid */
 export function GpuPowerChart({
@@ -112,13 +113,20 @@ export function GpuCharts({
 	hasGpuEnginesData: boolean
 	children?: ReactNode
 }) {
-	const gpuIds = Object.keys(lastGpus)
+	const show = useChartVisible()
+	const showEngines = hasGpuEnginesData && show("gpuEngines")
+	const showUsage = show("gpuUsage")
+	const showVram = show("gpuVram")
+	const gpuIds = Object.keys(lastGpus).filter((id) => showUsage || (showVram && (lastGpus[id]?.mt ?? 0) > 0))
+	if (!children && !showEngines && gpuIds.length === 0) {
+		return null
+	}
 	return (
 		<div className="grid gap-4">
-			{(children || hasGpuEnginesData) && (
+			{(children || showEngines) && (
 				<div className="grid xl:grid-cols-2 gap-4">
 					{children}
-					{hasGpuEnginesData && (
+					{showEngines && (
 						<ChartCard
 							empty={dataEmpty}
 							grid={grid}
@@ -136,28 +144,30 @@ export function GpuCharts({
 						const gpu = lastGpus[id] as GPUData
 						return (
 							<Fragment key={id}>
-								<ChartCard
-									empty={dataEmpty}
-									grid={grid}
-									title={`${gpu.n} ${t`Usage`}`}
-									description={t`Average utilization of ${gpu.n}`}
-								>
-									<AreaChartDefault
-										chartData={chartData}
-										dataPoints={[
-											{
-												label: t`Usage`,
-												dataKey: ({ stats }) => stats?.g?.[id]?.u ?? 0,
-												color: 1,
-												opacity: 0.35,
-											},
-										]}
-										tickFormatter={(val) => `${toFixedFloat(val, 2)}%`}
-										contentFormatter={({ value }) => `${decimalString(value)}%`}
-									/>
-								</ChartCard>
+								{showUsage && (
+									<ChartCard
+										empty={dataEmpty}
+										grid={grid}
+										title={`${gpu.n} ${t`Usage`}`}
+										description={t`Average utilization of ${gpu.n}`}
+									>
+										<AreaChartDefault
+											chartData={chartData}
+											dataPoints={[
+												{
+													label: t`Usage`,
+													dataKey: ({ stats }) => stats?.g?.[id]?.u ?? 0,
+													color: 1,
+													opacity: 0.35,
+												},
+											]}
+											tickFormatter={(val) => `${toFixedFloat(val, 2)}%`}
+											contentFormatter={({ value }) => `${decimalString(value)}%`}
+										/>
+									</ChartCard>
+								)}
 
-								{(gpu.mt ?? 0) > 0 && (
+								{showVram && (gpu.mt ?? 0) > 0 && (
 									<ChartCard
 										empty={dataEmpty}
 										grid={grid}

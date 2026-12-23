@@ -3,6 +3,7 @@ import AreaChartDefault from "@/components/charts/area-chart"
 import { decimalString, formatBytes, formatCompactCount, toFixedFloat } from "@/lib/utils"
 import type { SystemStatsRecord } from "@/types"
 import { ChartCard, SelectAvgMax } from "../chart-card"
+import { diskChartIds, useChartVisible } from "../chart-visibility"
 import { Unit } from "@/lib/enums"
 import DiskIoSheet from "../disk-io-sheet"
 import type { SystemData } from "../use-system-data"
@@ -110,11 +111,12 @@ export const diskDataFns = {
 }
 
 export function RootDiskCharts({ systemData }: { systemData: SystemData }) {
+	const show = useChartVisible()
 	return (
 		<>
-			<DiskUsageChart systemData={systemData} />
-			<InodeUsageChart systemData={systemData} />
-			<DiskIOChart systemData={systemData} />
+			{show("diskUsage") && <DiskUsageChart systemData={systemData} />}
+			{show("diskInodes") && <InodeUsageChart systemData={systemData} />}
+			{show("diskIo") && <DiskIOChart systemData={systemData} />}
 		</>
 	)
 }
@@ -134,7 +136,7 @@ export function DiskUsageChart({ systemData, extraFsName }: { systemData: System
 	const rootName = systemData.system?.info?.rdn
 	const rootLabel = rootName ?? t({ message: `Root`, context: "Root disk label" })
 	const title = extraFsName ? `${extraFsName} ${t`Usage`}` : `${rootLabel} ${t`Usage`}`
-	const description = t`Disk usage of ${{extraFsName: extraFsName ?? rootLabel.toLowerCase()}}`
+	const description = t`Disk usage of ${{ extraFsName: extraFsName ?? rootLabel.toLowerCase() }}`
 
 	return (
 		<ChartCard empty={dataEmpty} grid={grid} title={title} description={description}>
@@ -183,7 +185,7 @@ export function InodeUsageChart({ systemData, extraFsName }: { systemData: Syste
 	const rootName = systemData.system?.info?.rdn
 	const rootLabel = rootName ?? t({ message: `Root`, context: "Root disk label" })
 	const title = extraFsName ? `${extraFsName} ${t`Inodes`}` : `${rootLabel} ${t`Inodes`}`
-	const description = t`Inode usage of ${{extraFsName: extraFsName ?? rootLabel.toLowerCase()}}`
+	const description = t`Inode usage of ${{ extraFsName: extraFsName ?? rootLabel.toLowerCase() }}`
 
 	return (
 		<ChartCard empty={dataEmpty} grid={grid} title={title} description={description}>
@@ -216,8 +218,8 @@ export function DiskIOChart({ systemData, extraFsName }: { systemData: SystemDat
 
 	const rootName = systemData.system?.info?.rdn
 	const rootLabel = rootName ?? t({ message: `Root`, context: "Root disk label" })
-	const title = t`${{diskName: extraFsName ?? rootLabel}} I/O`
-	const description = t`Throughput of ${{extraFsName: extraFsName ?? rootLabel.toLowerCase()}}`
+	const title = t`${{ diskName: extraFsName ?? rootLabel }} I/O`
+	const description = t`Throughput of ${{ extraFsName: extraFsName ?? rootLabel.toLowerCase() }}`
 
 	const hasMoreIOMetrics = chartData.systemStats?.some((record) => record.stats?.dios?.at(0))
 
@@ -239,13 +241,7 @@ export function DiskIOChart({ systemData, extraFsName }: { systemData: SystemDat
 	}
 
 	return (
-		<ChartCard
-			empty={dataEmpty}
-			grid={grid}
-			title={title}
-			description={description}
-			cornerEl={CornerEl}
-		>
+		<ChartCard empty={dataEmpty} grid={grid} title={title} description={description} cornerEl={CornerEl}>
 			<AreaChartDefault
 				chartData={chartData}
 				maxToggled={showMax}
@@ -322,29 +318,32 @@ export function DiskUtilizationChart({ systemData, extraFsName }: { systemData: 
 
 export function ExtraFsCharts({ systemData }: { systemData: SystemData }) {
 	const { systemStats } = systemData.chartData
+	const show = useChartVisible()
 
 	const extraFs = systemStats?.at(-1)?.stats.efs
 
-	if (!extraFs || Object.keys(extraFs).length === 0) {
+	if (!extraFs || Object.keys(extraFs).length === 0 || !diskChartIds.some(show)) {
 		return null
 	}
 
 	return (
 		<div className="grid xl:grid-cols-2 gap-4">
-			{Object.keys(extraFs).sort((a, b) => a.localeCompare(b)).map((extraFsName) => {
-				let diskSize = systemStats.at(-1)?.stats.efs?.[extraFsName].d ?? NaN
-				// round to nearest GB
-				if (diskSize >= 100) {
-					diskSize = Math.round(diskSize)
-				}
-				return (
-					<div key={extraFsName} className="contents">
-						<DiskUsageChart systemData={systemData} extraFsName={extraFsName} />
-						<InodeUsageChart systemData={systemData} extraFsName={extraFsName} />
-						<DiskIOChart systemData={systemData} extraFsName={extraFsName} />
-					</div>
-				)
-			})}
+			{Object.keys(extraFs)
+				.sort((a, b) => a.localeCompare(b))
+				.map((extraFsName) => {
+					let diskSize = systemStats.at(-1)?.stats.efs?.[extraFsName].d ?? NaN
+					// round to nearest GB
+					if (diskSize >= 100) {
+						diskSize = Math.round(diskSize)
+					}
+					return (
+						<div key={extraFsName} className="contents">
+							{show("diskUsage") && <DiskUsageChart systemData={systemData} extraFsName={extraFsName} />}
+							{show("diskInodes") && <InodeUsageChart systemData={systemData} extraFsName={extraFsName} />}
+							{show("diskIo") && <DiskIOChart systemData={systemData} extraFsName={extraFsName} />}
+						</div>
+					)
+				})}
 		</div>
 	)
 }

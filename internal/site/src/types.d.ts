@@ -537,6 +537,8 @@ export interface UserSettings {
 	displayMode?: "default" | "tabs"
 	/** Sync hover position across charts (#611) */
 	chartSync?: ChartSync
+	/** charts hidden on the system page, by chart id (see chart-visibility.ts) */
+	hiddenCharts?: Record<string, boolean>
 }
 
 export type ChartSync = "off" | "crosshair" | "tooltip"

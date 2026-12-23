@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro"
 import { $proxmoxFilter } from "@/lib/stores"
+import { useChartVisible } from "../chart-visibility"
 import type { SystemData } from "../use-system-data"
 import { ContainerCpuChart } from "./cpu-charts"
 import { ContainerMemoryChart } from "./memory-charts"
@@ -8,6 +9,7 @@ import { ContainerNetworkChart } from "./network-charts"
 /** Stacked per-guest charts for Proxmox VE virtual machines and containers */
 export function ProxmoxCharts({ systemData }: { systemData: SystemData }) {
 	const { chartData, grid, dataEmpty, pveData, pveChartConfigs } = systemData
+	const show = useChartVisible()
 	if (!pveData.length) {
 		return null
 	}
@@ -21,25 +23,31 @@ export function ProxmoxCharts({ systemData }: { systemData: SystemData }) {
 	}
 	return (
 		<>
-			<ContainerCpuChart
-				{...shared}
-				cpuConfig={pveChartConfigs.cpu}
-				title={t`Proxmox CPU Usage`}
-				description={t`CPU utilization of VMs and LXC containers`}
-			/>
-			<ContainerMemoryChart
-				{...shared}
-				memoryConfig={pveChartConfigs.memory}
-				title={t`Proxmox Memory Usage`}
-				description={t`Memory usage of VMs and LXC containers`}
-			/>
-			<ContainerNetworkChart
-				{...shared}
-				networkConfig={pveChartConfigs.network}
-				title={t`Proxmox Network I/O`}
-				description={t`Network traffic of VMs and LXC containers`}
-			/>
-			{Object.keys(pveChartConfigs.diskio).length > 0 && (
+			{show("proxmoxCpu") && (
+				<ContainerCpuChart
+					{...shared}
+					cpuConfig={pveChartConfigs.cpu}
+					title={t`Proxmox CPU Usage`}
+					description={t`CPU utilization of VMs and LXC containers`}
+				/>
+			)}
+			{show("proxmoxMemory") && (
+				<ContainerMemoryChart
+					{...shared}
+					memoryConfig={pveChartConfigs.memory}
+					title={t`Proxmox Memory Usage`}
+					description={t`Memory usage of VMs and LXC containers`}
+				/>
+			)}
+			{show("proxmoxNetwork") && (
+				<ContainerNetworkChart
+					{...shared}
+					networkConfig={pveChartConfigs.network}
+					title={t`Proxmox Network I/O`}
+					description={t`Network traffic of VMs and LXC containers`}
+				/>
+			)}
+			{show("proxmoxDisk") && Object.keys(pveChartConfigs.diskio).length > 0 && (
 				<ContainerNetworkChart
 					{...shared}
 					io="disk"

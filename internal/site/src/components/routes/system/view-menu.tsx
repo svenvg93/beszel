@@ -1,11 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useStore } from "@nanostores/react"
-import { Settings2Icon } from "lucide-react"
-import { type ReactNode, useId } from "react"
+import { LayoutDashboardIcon, Settings2Icon } from "lucide-react"
+import { type ReactNode, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
 	DropdownMenuSegmentItem,
@@ -14,6 +15,8 @@ import {
 import { queueUserSettings } from "@/lib/api"
 import { $userSettings } from "@/lib/stores"
 import type { ChartSync, UserSettings } from "@/types"
+import type { ChartId } from "./chart-visibility"
+import { ChartsDialog } from "./charts-dialog"
 
 /** A labelled row of mutually exclusive options. Selecting one keeps the menu open. */
 function ViewOption<T extends string>({
@@ -73,6 +76,7 @@ export function ViewMenu({
 	setDisplayMode,
 	chartSync,
 	setChartSync,
+	availableCharts,
 }: {
 	grid: boolean
 	setGrid: (grid: boolean) => void
@@ -80,81 +84,99 @@ export function ViewMenu({
 	setDisplayMode: (mode: "default" | "tabs") => void
 	chartSync: ChartSync
 	setChartSync: (mode: ChartSync) => void
+	availableCharts: ChartId[]
 }) {
 	const { t } = useLingui()
 	const { cpuFixed, containerColors, swapChart } = useStore($userSettings, {
 		keys: ["cpuFixed", "containerColors", "swapChart"],
 	})
+	const [chartsOpen, setChartsOpen] = useState(false)
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<Button aria-label={t`View`} variant="outline" size="icon" className="shrink-0">
-					<Settings2Icon className="size-4 opacity-80" />
-				</Button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="grid w-72 gap-4 p-3.5">
-				<ViewOption
-					label={<Trans context="Layout display options">Display</Trans>}
-					value={displayMode}
-					onChange={setDisplayMode}
-					options={[
-						{ value: "default", label: <Trans context="Default system layout option">Default</Trans> },
-						{ value: "tabs", label: <Trans context="Tabs system layout option">Tabs</Trans> },
-					]}
-				/>
-				{/* chart width only matters in the two-column xl layout */}
-				<ViewOption
-					className="hidden xl:block"
-					label={<Trans>Chart width</Trans>}
-					value={grid ? "grid" : "full"}
-					onChange={(v) => setGrid(v === "grid")}
-					options={[
-						{ value: "grid", label: <Trans>Grid</Trans> },
-						{ value: "full", label: <Trans>Full</Trans> },
-					]}
-				/>
-				<ViewOption
-					label={<Trans>CPU Y-axis scale</Trans>}
-					value={cpuFixed ? "fixed" : "dynamic"}
-					onChange={(v) => setCpuFixed(v === "fixed")}
-					options={[
-						{ value: "dynamic", label: <Trans>Dynamic</Trans> },
-						{ value: "fixed", label: "0–100%" },
-					]}
-				/>
-				<ViewOption
-					label={<Trans>Container colors</Trans>}
-					value={containerColors ?? "usage"}
-					onChange={setContainerColors}
-					options={[
-						{ value: "usage", label: <Trans context="Container colors option: ranked by usage">By usage</Trans> },
-						{
-							value: "consistent",
-							label: <Trans context="Container colors option: same color in every chart">Consistent</Trans>,
-						},
-					]}
-				/>
-				<ViewOption
-					label={<Trans>Swap chart</Trans>}
-					value={swapChart ?? "used"}
-					onChange={setSwapChart}
-					options={[
-						{ value: "used", label: <Trans context="Swap chart option: only when swap was used">When used</Trans> },
-						{ value: "always", label: <Trans context="Swap chart option: whenever swap is configured">Always</Trans> },
-					]}
-				/>
-				<ViewOption
-					label={<Trans>Sync charts</Trans>}
-					value={chartSync}
-					onChange={setChartSync}
-					options={[
-						{ value: "off", label: <Trans>Off</Trans> },
-						{ value: "crosshair", label: <Trans context="Sync charts option: vertical line only">Line</Trans> },
-						{ value: "tooltip", label: <Trans context="Sync charts option: vertical line and tooltip">Tooltip</Trans> },
-					]}
-				/>
-			</DropdownMenuContent>
-		</DropdownMenu>
+		<>
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button aria-label={t`View`} variant="outline" size="icon" className="shrink-0">
+						<Settings2Icon className="size-4 opacity-80" />
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="grid w-72 gap-4 p-3.5">
+					<ViewOption
+						label={<Trans context="Layout display options">Display</Trans>}
+						value={displayMode}
+						onChange={setDisplayMode}
+						options={[
+							{ value: "default", label: <Trans context="Default system layout option">Default</Trans> },
+							{ value: "tabs", label: <Trans context="Tabs system layout option">Tabs</Trans> },
+						]}
+					/>
+					{/* chart width only matters in the two-column xl layout */}
+					<ViewOption
+						className="hidden xl:block"
+						label={<Trans>Chart width</Trans>}
+						value={grid ? "grid" : "full"}
+						onChange={(v) => setGrid(v === "grid")}
+						options={[
+							{ value: "grid", label: <Trans>Grid</Trans> },
+							{ value: "full", label: <Trans>Full</Trans> },
+						]}
+					/>
+					<ViewOption
+						label={<Trans>CPU Y-axis scale</Trans>}
+						value={cpuFixed ? "fixed" : "dynamic"}
+						onChange={(v) => setCpuFixed(v === "fixed")}
+						options={[
+							{ value: "dynamic", label: <Trans>Dynamic</Trans> },
+							{ value: "fixed", label: "0–100%" },
+						]}
+					/>
+					<ViewOption
+						label={<Trans>Container colors</Trans>}
+						value={containerColors ?? "usage"}
+						onChange={setContainerColors}
+						options={[
+							{ value: "usage", label: <Trans context="Container colors option: ranked by usage">By usage</Trans> },
+							{
+								value: "consistent",
+								label: <Trans context="Container colors option: same color in every chart">Consistent</Trans>,
+							},
+						]}
+					/>
+					<ViewOption
+						label={<Trans>Swap chart</Trans>}
+						value={swapChart ?? "used"}
+						onChange={setSwapChart}
+						options={[
+							{ value: "used", label: <Trans context="Swap chart option: only when swap was used">When used</Trans> },
+							{
+								value: "always",
+								label: <Trans context="Swap chart option: whenever swap is configured">Always</Trans>,
+							},
+						]}
+					/>
+					<ViewOption
+						label={<Trans>Sync charts</Trans>}
+						value={chartSync}
+						onChange={setChartSync}
+						options={[
+							{ value: "off", label: <Trans>Off</Trans> },
+							{ value: "crosshair", label: <Trans context="Sync charts option: vertical line only">Line</Trans> },
+							{
+								value: "tooltip",
+								label: <Trans context="Sync charts option: vertical line and tooltip">Tooltip</Trans>,
+							},
+						]}
+					/>
+					<DropdownMenuItem
+						className="justify-center gap-2 rounded-md bg-muted py-2 font-medium"
+						onSelect={() => setChartsOpen(true)}
+					>
+						<LayoutDashboardIcon className="size-4 opacity-80" />
+						<Trans>Customize charts</Trans>
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<ChartsDialog open={chartsOpen} setOpen={setChartsOpen} availableCharts={availableCharts} />
+		</>
 	)
 }
