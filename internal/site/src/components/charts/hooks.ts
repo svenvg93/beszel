@@ -154,6 +154,7 @@ export function useContainerDataPoints(
 	const filter = useStore(filterStore)
 	const containerStackFilter = useStore($containerStackFilter)
 	const stacks = useStore($containerStacks)
+	const lines = useStore($userSettings, { keys: ["containerChartStyle"] }).containerChartStyle === "lines"
 	const stackFilter = filterStore === $containerFilter ? containerStackFilter : emptyStackFilter
 	const { dataPoints, filteredKeys } = useMemo(() => {
 		const filterTerms = filter
@@ -180,17 +181,18 @@ export function useContainerDataPoints(
 				// biome-ignore lint/suspicious/noExplicitAny: container data records have dynamic keys
 				dataKey: (data: Record<string, any>) => dataFn(key, data),
 				color: chartConfig[key].color ?? "",
-				opacity: dimmed ? 0.05 : 0.4,
+				// in the lines style, drop the fill and the stack so each container is drawn on its own
+				opacity: lines ? 0 : dimmed ? 0.05 : 0.4,
 				strokeOpacity: dimmed ? 0.1 : 1,
 				activeDot: !dimmed,
-				stackId: "a",
+				stackId: lines ? undefined : "a",
 			}))
 		return {
 			// biome-ignore lint/suspicious/noExplicitAny: container data records have dynamic keys
 			dataPoints: points as DataPoint<Record<string, any>>[],
 			filteredKeys: filtered,
 		}
-	}, [chartConfig, filter, stackFilter, stacks])
+	}, [chartConfig, filter, stackFilter, stacks, lines])
 	return { filter, dataPoints, filteredKeys }
 }
 

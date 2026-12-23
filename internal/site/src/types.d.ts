@@ -498,6 +498,8 @@ export interface UserSettings {
 	cpuFixed?: boolean
 	/** container chart colors: by usage in each chart (default), or the same color in every chart */
 	containerColors?: "usage" | "consistent"
+	/** container chart style: stacked areas (default), or one line per container */
+	containerChartStyle?: "stacked" | "lines"
 	/** swap chart: shown when swap was used in the chart range (default), or whenever swap is configured */
 	swapChart?: "used" | "always"
 	lang?: string

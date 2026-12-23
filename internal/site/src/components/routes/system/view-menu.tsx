@@ -61,6 +61,11 @@ function setSwapChart(swapChart: UserSettings["swapChart"]) {
 	queueUserSettings({ swapChart })
 }
 
+function setContainerChartStyle(containerChartStyle: UserSettings["containerChartStyle"]) {
+	$userSettings.setKey("containerChartStyle", containerChartStyle)
+	queueUserSettings({ containerChartStyle })
+}
+
 function setContainerColors(containerColors: UserSettings["containerColors"]) {
 	$userSettings.setKey("containerColors", containerColors)
 	queueUserSettings({ containerColors })
@@ -82,8 +87,8 @@ export function ViewMenu({
 	setChartSync: (mode: ChartSync) => void
 }) {
 	const { t } = useLingui()
-	const { cpuFixed, containerColors, swapChart } = useStore($userSettings, {
-		keys: ["cpuFixed", "containerColors", "swapChart"],
+	const { cpuFixed, containerColors, containerChartStyle, swapChart } = useStore($userSettings, {
+		keys: ["cpuFixed", "containerColors", "containerChartStyle", "swapChart"],
 	})
 
 	return (
@@ -133,6 +138,15 @@ export function ViewMenu({
 							value: "consistent",
 							label: <Trans context="Container colors option: same color in every chart">Consistent</Trans>,
 						},
+					]}
+				/>
+				<ViewOption
+					label={<Trans>Container charts</Trans>}
+					value={containerChartStyle ?? "stacked"}
+					onChange={setContainerChartStyle}
+					options={[
+						{ value: "stacked", label: <Trans context="Container charts option: stacked areas">Stacked</Trans> },
+						{ value: "lines", label: <Trans context="Container charts option: one line per container">Lines</Trans> },
 					]}
 				/>
 				<ViewOption
