@@ -1,0 +1,50 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      5
+    ],
+    "pre_release": false,
+    "argv": [
+      "smartctl",
+      "-a",
+      "--json=c",
+      "-n",
+      "standby",
+      "/dev/sda"
+    ],
+    "exit_status": 2
+  },
+  "device": {
+    "name": "/dev/sda",
+    "info_name": "/dev/sda",
+    "type": "scsi",
+    "protocol": "SCSI"
+  },
+  "scsi_vendor": "HGST",
+  "scsi_product": "HUS724020ALS640",
+  "model_name": "HGST HUS724020ALS640",
+  "scsi_model_name": "HGST HUS724020ALS640",
+  "scsi_revision": "W2F0",
+  "scsi_version": "SPC-4",
+  "user_capacity": {
+    "blocks": 3907029168,
+    "bytes": 2000398934016
+  },
+  "logical_block_size": 512,
+  "rotation_rate": 7200,
+  "serial_number": "SERIAL01",
+  "device_type": {
+    "scsi_terminology": "Peripheral Device Type [PDT]",
+    "scsi_value": 0,
+    "name": "disk"
+  },
+  "scsi_transport_protocol": {
+    "name": "SAS (SPL-4)",
+    "value": 6
+  }
+}

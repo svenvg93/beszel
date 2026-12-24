@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Fix the S.M.A.R.T. updated time changing while a disk is asleep and its values are old (#3102)
+
 - Add a disk I/O chart and Disk Read / Disk Write table columns for containers (#2130)
 
 - Fix the Windows agent not falling back to the default sensors when LibreHardwareMonitor finds none (#3090)

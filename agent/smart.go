@@ -397,6 +397,10 @@ func (sm *SmartManager) collectTarget(target smartTarget) (smartResult, error) {
 		if isStandby(output, exitCode) {
 			if hasPrev {
 				slog.Debug("smartctl device in standby", "device", attempt.path)
+				// Mark a copy, so the hub doesn't store the old reading as a new one.
+				data := *prev.data
+				data.Standby = true
+				prev.data = &data
 				return prev, nil
 			}
 			// Wake a disk once per agent run so it is collected at least once. This

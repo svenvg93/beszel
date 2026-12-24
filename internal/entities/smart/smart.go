@@ -287,6 +287,7 @@ type SmartData struct {
 	DiskType        string            `json:"dt,omitempty" cbor:"7,keyasint,omitempty"`
 	Temperature     uint8             `json:"t,omitzero" cbor:"8,keyasint,omitempty"`
 	Attributes      []*SmartAttribute `json:"a,omitempty" cbor:"9,keyasint,omitempty"`
+	Standby         bool              `json:"sb,omitzero" cbor:"10,keyasint,omitempty"` // Device is asleep and this is its last reading, not a new one
 }
 
 // SmartDataResponse contains the collected data and whether every discovered

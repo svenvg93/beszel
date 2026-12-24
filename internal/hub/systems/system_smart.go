@@ -128,6 +128,10 @@ func (sys *System) upsertSmartDeviceRecord(app core.App, collection *core.Collec
 	} else if record.GetString("system") != sys.Id {
 		// ID collision with another system's device: never take it over.
 		return nil
+	} else if device.Standby {
+		// The device is asleep and the agent sent its last reading again. Keep the
+		// record as is, so "updated" stays the time of the last real reading.
+		return nil
 	}
 
 	name := device.DiskName

@@ -791,10 +791,50 @@ func TestRefreshStandby(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, complete, "reusing the last data counts as collected")
 	assert.Equal(t, "P3-2TB", sm.GetCurrentData()["9C40918040082"].ModelName)
+	assert.True(t, sm.GetCurrentData()["9C40918040082"].Standby, "reused data is marked")
+
+	// Awake again, so the data is a new reading.
+	fake.responses["sat /dev/sda"] = fakeResponse{output: string(readSmartFixture(t, "sda.json")), exit: 64}
+	_, err = sm.Refresh(false)
+	require.NoError(t, err)
+	assert.False(t, sm.GetCurrentData()["9C40918040082"].Standby)
 
 	for _, call := range fake.deviceCalls() {
 		assert.Contains(t, call, "-n standby")
 	}
+}
+
+// A spun down SAS disk identifies itself without health data and without a
+// standby message. The sat attempt then reports SLEEP, because smartctl can't
+// check the power mode of a non-ATA disk, so the last data is reused (#3102).
+func TestRefreshStandbySasDisk(t *testing.T) {
+	fake := &fakeSmartctl{
+		scan:      scanOf("/dev/sda:scsi"),
+		responses: map[string]fakeResponse{" /dev/sda": {output: string(readSmartFixture(t, "scsi.json"))}},
+	}
+	sm := newFakeSmartManager(t, fake)
+
+	_, err := sm.Refresh(false)
+	require.NoError(t, err)
+	require.Len(t, sm.GetCurrentData(), 1)
+	for _, data := range sm.GetCurrentData() {
+		assert.False(t, data.Standby)
+	}
+
+	fake.calls = nil
+	fake.responses[" /dev/sda"] = fakeResponse{output: string(readSmartFixture(t, "scsi_not_ready.json")), exit: 2}
+	fake.responses["sat /dev/sda"] = fakeResponse{output: string(readSmartFixture(t, "sat_sleep_permission.json")), exit: 2}
+	complete, err := sm.Refresh(false)
+	require.NoError(t, err)
+	assert.True(t, complete)
+	require.Len(t, sm.GetCurrentData(), 1)
+	for _, data := range sm.GetCurrentData() {
+		assert.True(t, data.Standby)
+	}
+	assert.Equal(t, []string{
+		"-a --json=c -n standby /dev/sda",
+		"-d sat -a --json=c -l devstat -n standby /dev/sda",
+	}, fake.deviceCalls(), "the disk must not be woken")
 }
 
 // A temporary read failure must not forget the last successful reading used
@@ -815,7 +855,8 @@ func TestRefreshStandbyAfterCollectionFailure(t *testing.T) {
 			sm := newFakeSmartManager(t, fake)
 			_, err := sm.Refresh(false)
 			require.NoError(t, err)
-			previous := sm.GetCurrentData()
+			previous := sm.GetCurrentData()["9C40918040082"]
+			assert.False(t, previous.Standby, "a disk that was just read or woken has a new reading")
 
 			fake.responses["sat /dev/sda"] = fakeResponse{output: `{"smartctl":{"exit_status":4}}`, exit: 4}
 			for range 2 {
@@ -830,7 +871,8 @@ func TestRefreshStandbyAfterCollectionFailure(t *testing.T) {
 			complete, err := sm.Refresh(false)
 			require.NoError(t, err)
 			assert.True(t, complete)
-			assert.Equal(t, previous, sm.GetCurrentData())
+			previous.Standby = true
+			assert.Equal(t, map[string]smart.SmartData{"9C40918040082": previous}, sm.GetCurrentData())
 			assert.Equal(t, []string{"-d sat -a --json=c -l devstat -n standby /dev/sda"}, fake.deviceCalls())
 		})
 	}

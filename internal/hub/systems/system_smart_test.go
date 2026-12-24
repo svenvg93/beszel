@@ -220,6 +220,32 @@ func TestSaveSmartDevices_IncompleteDataDoesNotRemoveDevices(t *testing.T) {
 	assert.EqualValues(t, 42, recordA.GetInt("temp"))
 }
 
+// A sleeping disk's last reading is sent again. It must not look like a new one,
+// but it still counts as reported and still creates a missing record (#3102).
+func TestSaveSmartDevices_StandbyKeepsRecord(t *testing.T) {
+	sys, testApp := newTestSystemWithHub(t)
+	device := smart.SmartData{SerialNumber: "AAA", DiskName: "sda", Temperature: 43}
+	save := func(standby bool) *core.Record {
+		time.Sleep(5 * time.Millisecond) // "updated" has millisecond precision
+		device.Standby = standby
+		require.NoError(t, sys.saveSmartDevices(map[string]smart.SmartData{"AAA": device}, true))
+		record, err := testApp.FindRecordById("smart_devices", MakeStableHashId(sys.Id, "AAA"))
+		require.NoError(t, err)
+		return record
+	}
+
+	created := save(true)
+	assert.EqualValues(t, 43, created.GetInt("temp"), "a device without a record is saved")
+
+	asleep := save(true)
+	assert.Equal(t, created.GetString("updated"), asleep.GetString("updated"))
+
+	device.Temperature = 30
+	awake := save(false)
+	assert.EqualValues(t, 30, awake.GetInt("temp"))
+	assert.NotEqual(t, created.GetString("updated"), awake.GetString("updated"))
+}
+
 func TestSaveSmartDevices_EmptyDataIsNoop(t *testing.T) {
 	sys, testApp := newTestSystemWithHub(t)
 
